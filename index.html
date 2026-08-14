@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>需求优先级与交付风险评估器</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-2: #f1f5f7;
+      --ink: #172026;
+      --muted: #66727c;
+      --line: #d9e0e5;
+      --blue: #2563eb;
+      --teal: #0f766e;
+      --green: #15803d;
+      --orange: #c2410c;
+      --red: #b91c1c;
+      --violet: #6d28d9;
+      --shadow: 0 16px 40px rgba(23, 32, 38, .08);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.5;
+    }
+
+    button, input, select, textarea { font: inherit; }
+
+    .page {
+      width: min(1440px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 24px 0 40px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      align-items: end;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 3vw, 34px);
+      letter-spacing: 0;
+      line-height: 1.18;
+    }
+
+    .subtitle {
+      margin: 8px 0 0;
+      color: var(--muted);
+      max-width: 900px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--ink);
+      padding: 8px 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+
+    .btn:hover { border-color: #aebbc5; }
+    .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .btn svg { width: 16px; height: 16px; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(360px, .65fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .panel-header {
+      padding: 18px 20px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    .panel-header p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .panel-body { padding: 18px 20px 20px; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .field.full { grid-column: 1 / -1; }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      padding: 10px 11px;
+      outline: none;
+    }
+
+    textarea { min-height: 92px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }
+
+    .section {
+      margin-top: 18px;
+      border-top: 1px solid var(--line);
+      padding-top: 18px;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-title h3 { margin: 0; font-size: 16px; }
+    .section-title span { color: var(--muted); font-size: 13px; }
+
+    .score-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .score-row {
+      display: grid;
+      grid-template-columns: minmax(210px, 1fr) auto;
+      gap: 16px;
+      align-items: center;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fbfcfd;
+    }
+
+    .score-row strong { display: block; font-size: 14px; }
+    .score-row small { color: var(--muted); display: block; margin-top: 3px; }
+
+    .score-options {
+      display: grid;
+      grid-template-columns: repeat(5, 42px);
+      gap: 6px;
+    }
+
+    .score-options input { position: absolute; opacity: 0; pointer-events: none; }
+
+    .score-options span {
+      display: grid;
+      place-items: center;
+      height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .score-options input:checked + span {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+
+    .select-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .results {
+      position: sticky;
+      top: 16px;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      background: #fbfcfd;
+      min-height: 104px;
+    }
+
+    .metric .num {
+      display: block;
+      font-size: 30px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 9px;
+    }
+
+    .metric .label { color: var(--muted); font-size: 13px; }
+    .metric.green .num { color: var(--green); }
+    .metric.orange .num { color: var(--orange); }
+    .metric.red .num { color: var(--red); }
+    .metric.blue .num { color: var(--blue); }
+
+    .progress-wrap { margin-top: 14px; display: grid; gap: 12px; }
+    .progress-label { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-bottom: 5px; }
+
+    .progress {
+      height: 10px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #e6ebef;
+    }
+
+    .bar {
+      height: 100%;
+      width: 0;
+      border-radius: 999px;
+      transition: width .18s ease;
+    }
+
+    .bar.priority { background: var(--teal); }
+    .bar.risk { background: var(--orange); }
+
+    .recommendation {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: var(--radius);
+      background: #f8fafc;
+      border: 1px solid var(--line);
+    }
+
+    .recommendation h3 { margin: 0 0 8px; font-size: 16px; }
+    .recommendation p { margin: 0; color: #33414a; }
+
+    .formula {
+      margin-top: 14px;
+      padding: 12px;
+      border: 1px dashed #b9c5cf;
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      background: #fcfdfd;
+    }
+
+    .summary-box {
+      width: 100%;
+      min-height: 170px;
+      margin-top: 12px;
+      font-size: 13px;
+      color: #33414a;
+      background: #fbfcfd;
+    }
+
+    .help-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    details {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    summary {
+      cursor: pointer;
+      padding: 13px 14px;
+      font-weight: 800;
+      background: #fbfcfd;
+    }
+
+    .help-content { padding: 0 14px 14px; }
+
+    .rubric {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .rubric th, .rubric td {
+      border-top: 1px solid var(--line);
+      padding: 8px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .rubric th:first-child, .rubric td:first-child { width: 48px; font-weight: 800; }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: #eef2f5;
+      color: #33414a;
+    }
+
+    .tag.green { background: #dcfce7; color: #166534; }
+    .tag.orange { background: #ffedd5; color: #9a3412; }
+    .tag.red { background: #fee2e2; color: #991b1b; }
+    .tag.blue { background: #dbeafe; color: #1e40af; }
+    .tag.violet { background: #ede9fe; color: #5b21b6; }
+
+    .matrix {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .matrix-item {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 12px;
+      background: #fbfcfd;
+    }
+
+    .matrix-item strong { display: block; margin-bottom: 5px; }
+    .matrix-item p { margin: 0; color: var(--muted); font-size: 13px; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: var(--ink);
+      color: #fff;
+      border-radius: 6px;
+      padding: 10px 12px;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: .2s ease;
+      z-index: 20;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 1080px) {
+      .layout { grid-template-columns: 1fr; }
+      .results { position: static; }
+    }
+
+    @media (max-width: 720px) {
+      .page { width: min(100vw - 20px, 720px); padding-top: 16px; }
+      .topbar, .form-grid, .select-grid, .help-grid, .matrix { grid-template-columns: 1fr; }
+      .toolbar { justify-content: flex-start; }
+      .score-row { grid-template-columns: 1fr; }
+      .score-options { grid-template-columns: repeat(5, 1fr); }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .panel-body, .panel-header { padding-left: 14px; padding-right: 14px; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .page { width: 100%; padding: 0; }
+      .toolbar, .help-panel { display: none; }
+      .layout { grid-template-columns: 1fr; }
+      .results { position: static; }
+      .panel { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div>
+        <h1>需求优先级与交付风险评估器</h1>
+        <p class="subtitle">用“两张分数”拆开判断：优先级分判断值不值得先做，交付风险分判断应该怎么做。分数只是共同讨论的基准，最终决策仍结合资源容量和业务方向。</p>
+      </div>
+      <div class="toolbar" aria-label="页面操作">
+        <button class="btn" id="exampleBtn" type="button" title="填入新增专项课示例">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M7 12h10"/><path d="M12 7v10"/></svg>
+          示例
+        </button>
+        <button class="btn" id="copyBtn" type="button" title="复制评估摘要">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          复制摘要
+        </button>
+        <button class="btn" id="resetBtn" type="button" title="清空并恢复默认分数">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>
+          清空
+        </button>
+        <button class="btn primary" id="printBtn" type="button" title="打印或另存为 PDF">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+          导出 PDF
+        </button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <section class="panel" aria-labelledby="input-title">
+        <div class="panel-header">
+          <h2 id="input-title">1. 填写需求信息与评分</h2>
+          <p>建议先让业务方补齐目标、影响范围、证据，再和技术确认成本与交付风险。</p>
+        </div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div class="field">
+              <label for="demandName">需求名称</label>
+              <input id="demandName" placeholder="例如：新增专项课">
+            </div>
+            <div class="field">
+              <label for="owner">提需方 / 负责人</label>
+              <input id="owner" placeholder="例如：教研 / 市场 / 运营">
+            </div>
+            <div class="field full">
+              <label for="goal">业务目标</label>
+              <input id="goal" placeholder="例如：增加可售课程，支持增购和续费">
+            </div>
+            <div class="field full">
+              <label for="evidenceText">证据说明 / 数据依据</label>
+              <textarea id="evidenceText" placeholder="写清楚影响链路、业务量、用户量、转化数据、典型案例或截止时间。"></textarea>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">
+              <h3>需求优先级评分</h3>
+              <span>每项 1-5 分，权重已内置</span>
+            </div>
+            <div class="score-list" id="priorityScores"></div>
+            <div class="select-grid">
+              <div class="field">
+                <label for="credibility">证据可信度系数 C</label>
+                <select id="credibility">
+                  <option value="0.6">0.6｜仅主观判断</option>
+                  <option value="0.8">0.8｜有案例或用户反馈</option>
+                  <option value="0.9" selected>0.9｜有明确数据</option>
+                  <option value="1">1.0｜数据完整且已验证</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cost">研发成本系数 W</label>
+                <select id="cost">
+                  <option value="1">S｜1-3 人日｜1.00</option>
+                  <option value="1.1">M｜4-10 人日｜1.10</option>
+                  <option value="1.25" selected>L｜11-20 人日｜1.25</option>
+                  <option value="1.5">XL｜20 人日以上或跨团队｜1.50</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">
+              <h3>交付风险评分</h3>
+              <span>每项 1-5 分，结果为 1.0-5.0</span>
+            </div>
+            <div class="score-list" id="riskScores"></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel results" aria-labelledby="result-title">
+        <div class="panel-header">
+          <h2 id="result-title">2. 实时计算结果</h2>
+          <p>结果会随左侧评分自动更新。</p>
+        </div>
+        <div class="panel-body">
+          <div class="metrics">
+            <div class="metric" id="priorityMetric">
+              <span class="num" id="priorityScore">0</span>
+              <span class="label">优先级分 / 100</span>
+            </div>
+            <div class="metric" id="levelMetric">
+              <span class="num" id="priorityLevel">P4</span>
+              <span class="label">建议级别</span>
+            </div>
+            <div class="metric" id="riskMetric">
+              <span class="num" id="riskScore">0.0</span>
+              <span class="label">交付风险分 / 5</span>
+            </div>
+            <div class="metric" id="riskLevelMetric">
+              <span class="num" id="riskLevel">低风险</span>
+              <span class="label">风险等级</span>
+            </div>
+          </div>
+
+          <div class="progress-wrap" aria-label="分数进度">
+            <div>
+              <div class="progress-label"><span>优先级分</span><span id="priorityProgressText">0%</span></div>
+              <div class="progress"><div class="bar priority" id="priorityBar"></div></div>
+            </div>
+            <div>
+              <div class="progress-label"><span>交付风险分</span><span id="riskProgressText">0%</span></div>
+              <div class="progress"><div class="bar risk" id="riskBar"></div></div>
+            </div>
+          </div>
+
+          <div class="formula" id="formulaText"></div>
+
+          <div class="recommendation" id="recommendationBox">
+            <h3 id="recommendationTitle">建议动作</h3>
+            <p id="recommendationText"></p>
+          </div>
+
+          <label for="summary" style="margin-top:16px;">会议可用摘要</label>
+          <textarea id="summary" class="summary-box" readonly></textarea>
+        </div>
+      </aside>
+    </div>
+
+    <section class="panel help-panel" style="margin-top:18px;" aria-labelledby="help-title">
+      <div class="panel-header">
+        <h2 id="help-title">3. 评分标准与执行矩阵</h2>
+        <p>默认收起。开会时如果大家对某项分数有争议，可以展开对应标准对齐口径。</p>
+      </div>
+      <div class="panel-body">
+        <div class="help-grid" id="rubrics"></div>
+
+        <div class="section">
+          <div class="section-title">
+            <h3>分数区间</h3>
+            <span>用于把分数翻译成处理方式</span>
+          </div>
+          <div class="matrix">
+            <div class="matrix-item"><strong><span class="tag green">P1</span> 70-100</strong><p>近期优先评估和排期。普通业务需求不建议标 P0。</p></div>
+            <div class="matrix-item"><strong><span class="tag orange">P2</span> 50-69</strong><p>有价值，结合资源进入候选版本。</p></div>
+            <div class="matrix-item"><strong><span class="tag blue">P3</span> 30-49</strong><p>保留在需求池，定期重新评估。</p></div>
+            <div class="matrix-item"><strong><span class="tag">P4</span> 0-29</strong><p>原则上暂缓、合并或拒绝。</p></div>
+            <div class="matrix-item"><strong><span class="tag green">低风险</span> 1.0-2.0</strong><p>正常评估和排期。</p></div>
+            <div class="matrix-item"><strong><span class="tag orange">中风险</span> 2.1-3.5</strong><p>补充技术方案，明确依赖和风险点。</p></div>
+            <div class="matrix-item"><strong><span class="tag red">高风险</span> 3.6-5.0</strong><p>先技术调研、拆 MVP，并设置里程碑。</p></div>
+            <div class="matrix-item"><strong><span class="tag violet">P0</span> 紧急机制</strong><p>只用于核心链路中断、严重 GMV 损失、合规安全或公司级紧急事项，不走普通公式。</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">已复制</div>
+
+  <script>
+    const priorityItems = [
+      { key: 'G', name: 'GMV或核心增长贡献', weight: 0.30, hint: '对拉新、Leads转化、付费转化、客单价、增购、续费等指标的影响。' },
+      { key: 'S', name: '影响范围', weight: 0.20, hint: '覆盖多少用户、线索、课程、业务流程或内部员工。' },
+      { key: 'A', name: '战略匹配度', weight: 0.15, hint: '是否符合公司和当前阶段重点方向。' },
+      { key: 'U', name: '紧迫性', weight: 0.15, hint: '是否存在真实、不可随意调整的时间窗口。' },
+      { key: 'L', name: '不做的损失', weight: 0.10, hint: '延期或不处理会造成什么后果。' },
+      { key: 'E', name: '效率或体验价值', weight: 0.10, hint: '是否能显著提高业务效率或用户体验。' }
+    ];
+
+    const riskItems = [
+      { key: 'T', name: '技术不确定性', weight: 0.35, hint: '技术方案是否成熟，是否需要调研或验证。' },
+      { key: 'D', name: '外部依赖', weight: 0.30, hint: '是否依赖其他内部团队、国内产研、第三方或多个团队。' },
+      { key: 'X', name: '跨系统复杂度', weight: 0.20, hint: '涉及单系统、2-3个系统，还是多个 B/C 端、数据和外部系统。' },
+      { key: 'P', name: '时间压力', weight: 0.15, hint: '时间是否充足，是否会压缩开发、测试或验收环节。' }
+    ];
+
+    const rubrics = {
+      G: ['与GMV或核心增长指标基本没有关系', '可能间接影响增长，但缺少明确链路', '能影响某个增长环节，但覆盖范围或提升幅度有限', '明确影响转化、续费、增购等核心指标', '直接支持重要收入项目，或不做会造成明显GMV损失'],
+      S: ['仅影响个别用户或偶发场景', '影响少量用户或单一岗位', '影响某个业务团队或部分用户', '影响多个团队或较大比例用户', '影响全部或大部分核心用户及业务流程'],
+      A: ['与当前业务方向关系较弱', '有一定关系，但不是当前重点', '支持某项业务目标，但不是核心抓手', '明确支持当前重点业务方向', '属于公司级或Leader明确要求的核心项目'],
+      U: ['没有明确时间要求，晚一个月影响很小', '希望尽快完成，但没有明确业务节点', '有期望时间，延期会影响部分业务安排', '有明确活动、销售或交付节点', '时间窗口不可调整，错过会造成明显业务损失'],
+      L: ['不做基本没有明显损失', '存在少量体验问题或人工成本', '持续影响效率、体验或部分业务结果', '造成较多客诉、业务损失或运营风险', '造成严重收入、合规、安全或核心链路风险'],
+      E: ['变化很小，用户感知弱', '优化少量操作，收益有限', '能减少部分人工操作或改善明显问题', '显著提升多人工作效率或关键用户体验', '能替代大量人工流程，或解决高频严重体验问题'],
+      T: ['成熟能力，可以直接复用', '基本明确，仅有少量实现细节待确认', '需要部分改造或技术调研', '方案存在较多未知，需要验证关键路径', '方案不明确，存在较大技术不确定性'],
+      D: ['SayABC产研团队可以独立完成', '依赖很少，内部沟通即可确认', '需要一个内部团队配合', '需要多个团队排期或接口配合', '强依赖国内产研、第三方或多个团队'],
+      X: ['单个系统、小范围调整', '单系统但影响多个模块', '涉及2-3个系统', '涉及多个端或数据链路', '涉及多个B端、C端、数据和外部系统'],
+      P: ['时间充足，可以正常开发测试', '时间略紧，但可按常规流程推进', '时间较紧，需要压缩部分环节', '时间非常紧，需要砍范围或并行推进', '时间明显不足，可能影响质量或范围']
+    };
+
+    function createScoreRows(containerId, items, defaultValue) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = items.map(item => `
+        <div class="score-row">
+          <div>
+            <strong>${item.key}｜${item.name} <span class="tag">权重 ${Math.round(item.weight * 100)}%</span></strong>
+            <small>${item.hint}</small>
+          </div>
+          <div class="score-options" role="radiogroup" aria-label="${item.name}">
+            ${[1,2,3,4,5].map(score => `
+              <label title="${score}分：${rubrics[item.key][score - 1]}">
+                <input type="radio" name="${item.key}" value="${score}" ${score === defaultValue ? 'checked' : ''}>
+                <span>${score}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function createRubrics() {
+      const allItems = [...priorityItems, ...riskItems];
+      document.getElementById('rubrics').innerHTML = allItems.map(item => `
+        <details>
+          <summary>${item.key}｜${item.name}</summary>
+          <div class="help-content">
+            <table class="rubric">
+              <thead><tr><th>分数</th><th>判断标准</th></tr></thead>
+              <tbody>
+                ${rubrics[item.key].map((text, index) => `<tr><td>${index + 1}</td><td>${text}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      `).join('');
+    }
+
+    function getScore(key) {
+      const checked = document.querySelector(`input[name="${key}"]:checked`);
+      return checked ? Number(checked.value) : 1;
+    }
+
+    function getCostLabel() {
+      const option = document.getElementById('cost').selectedOptions[0];
+      return option.textContent.split('｜')[0];
+    }
+
+    function getPriorityLevel(score) {
+      if (score >= 70) return { level: 'P1', color: 'green', text: '近期优先评估和排期' };
+      if (score >= 50) return { level: 'P2', color: 'orange', text: '有价值，结合资源进入候选版本' };
+      if (score >= 30) return { level: 'P3', color: 'blue', text: '保留在需求池，定期重新评估' };
+      return { level: 'P4', color: '', text: '原则上暂缓、合并或拒绝' };
+    }
+
+    function getRiskLevel(score) {
+      if (score <= 2) return { level: '低风险', color: 'green', text: '正常评估和排期' };
+      if (score <= 3.5) return { level: '中风险', color: 'orange', text: '补充技术方案，明确依赖和风险点' };
+      return { level: '高风险', color: 'red', text: '先技术调研、拆MVP并设置里程碑' };
+    }
+
+    function getRecommendation(priority, risk) {
+      if (priority.level === 'P1' && risk.level === '低风险') {
+        return ['P1 + 低风险：优先进入近期版本', '该需求业务价值高且交付可控，建议尽快进入版本评估和排期，明确验收标准后快速上线。'];
+      }
+      if (priority.level === 'P1') {
+        return ['P1 + 中/高风险：先拆解再排期', '该需求业务价值高，但交付风险不低。建议先做技术调研，拆出MVP，明确依赖、里程碑和不可压缩的质量环节，再进入正式排期。'];
+      }
+      if ((priority.level === 'P2' || priority.level === 'P3') && risk.level === '低风险') {
+        return [`${priority.level} + 低风险：进入候选版本或小优化池`, '该需求有一定价值且成本风险较低，可以结合当前资源进入候选版本；如果能快速交付，可放入小优化池批量处理。'];
+      }
+      if ((priority.level === 'P3' || priority.level === 'P4') && risk.level === '高风险') {
+        return [`${priority.level} + 高风险：原则上暂缓`, '该需求当前价值有限且交付风险较高，建议暂缓、合并到更高价值项目，或要求业务方补充数据和明确负责人后再评估。'];
+      }
+      if (priority.level === 'P2' && risk.level === '高风险') {
+        return ['P2 + 高风险：先验证价值，再拆MVP', '该需求有业务价值，但不建议直接完整开发。建议先补充数据依据，拆出最小版本，确认技术依赖和投入上限后再决定是否排期。'];
+      }
+      return [`${priority.level} + ${risk.level}：按资源容量评估`, '建议把需求放入候选池，补齐证据、范围和依赖信息；若业务窗口明确或能显著降低成本，可提升到近期版本讨论。'];
+    }
+
+    function setMetricColor(element, color) {
+      element.className = `metric ${color || ''}`.trim();
+    }
+
+    function calculate() {
+      const baseValue = priorityItems.reduce((sum, item) => sum + getScore(item.key) * item.weight, 0);
+      const credibility = Number(document.getElementById('credibility').value);
+      const cost = Number(document.getElementById('cost').value);
+      const priorityScore = Math.max(0, Math.min(100, Math.round((baseValue * 20 * credibility / cost) * 10) / 10));
+
+      const riskScore = Math.round(riskItems.reduce((sum, item) => sum + getScore(item.key) * item.weight, 0) * 10) / 10;
+      const priority = getPriorityLevel(priorityScore);
+      const risk = getRiskLevel(riskScore);
+      const [recTitle, recText] = getRecommendation(priority, risk);
+
+      document.getElementById('priorityScore').textContent = priorityScore.toFixed(priorityScore % 1 ? 1 : 0);
+      document.getElementById('priorityLevel').textContent = priority.level;
+      document.getElementById('riskScore').textContent = riskScore.toFixed(1);
+      document.getElementById('riskLevel').textContent = risk.level;
+
+      setMetricColor(document.getElementById('priorityMetric'), priority.color);
+      setMetricColor(document.getElementById('levelMetric'), priority.color);
+      setMetricColor(document.getElementById('riskMetric'), risk.color);
+      setMetricColor(document.getElementById('riskLevelMetric'), risk.color);
+
+      document.getElementById('priorityBar').style.width = `${priorityScore}%`;
+      document.getElementById('priorityProgressText').textContent = `${Math.round(priorityScore)}%`;
+      const riskPercent = Math.round(((riskScore - 1) / 4) * 100);
+      document.getElementById('riskBar').style.width = `${riskPercent}%`;
+      document.getElementById('riskProgressText').textContent = `${riskPercent}%`;
+
+      document.getElementById('formulaText').textContent = `基础价值分 ${baseValue.toFixed(2)} × 20 × 证据系数 ${credibility} ÷ 成本系数 ${cost} = 优先级分 ${priorityScore.toFixed(1)}；交付风险分 = 加权均值 ${riskScore.toFixed(1)}`;
+      document.getElementById('recommendationTitle').textContent = recTitle;
+      document.getElementById('recommendationText').textContent = recText;
+
+      const name = document.getElementById('demandName').value.trim() || '未命名需求';
+      const owner = document.getElementById('owner').value.trim() || '未填写';
+      const goal = document.getElementById('goal').value.trim() || '未填写';
+      const evidence = document.getElementById('evidenceText').value.trim() || '未填写';
+
+      document.getElementById('summary').value = [
+        `需求：${name}`,
+        `提需方 / 负责人：${owner}`,
+        `业务目标：${goal}`,
+        `证据说明：${evidence}`,
+        `优先级分：${priorityScore.toFixed(1)}（${priority.level}｜${priority.text}）`,
+        `交付风险分：${riskScore.toFixed(1)}（${risk.level}｜${risk.text}）`,
+        `建议动作：${recTitle}`,
+        recText,
+        `关键评分：G=${getScore('G')}，S=${getScore('S')}，A=${getScore('A')}，U=${getScore('U')}，L=${getScore('L')}，E=${getScore('E')}，C=${credibility}，W=${getCostLabel()}；T=${getScore('T')}，D=${getScore('D')}，X=${getScore('X')}，P=${getScore('P')}`
+      ].join('\n');
+    }
+
+    function setScore(key, value) {
+      const input = document.querySelector(`input[name="${key}"][value="${value}"]`);
+      if (input) input.checked = true;
+    }
+
+    function fillExample() {
+      document.getElementById('demandName').value = '新增专项课';
+      document.getElementById('owner').value = '教研';
+      document.getElementById('goal').value = '把 VK 已有专项课录入 SayABC，增加可售课程，支持增购和续费';
+      document.getElementById('evidenceText').value = '已存在可复用课程内容；需要补充专项课预计售卖时间、覆盖学生数、增购转化预估和不做的GMV影响。';
+      setScore('G', 5); setScore('S', 4); setScore('A', 4); setScore('U', 3); setScore('L', 3); setScore('E', 3);
+      document.getElementById('credibility').value = '0.9';
+      document.getElementById('cost').value = '1.25';
+      setScore('T', 3); setScore('D', 3); setScore('X', 3); setScore('P', 3);
+      calculate();
+    }
+
+    function resetForm() {
+      ['demandName', 'owner', 'goal', 'evidenceText'].forEach(id => document.getElementById(id).value = '');
+      [...priorityItems, ...riskItems].forEach(item => setScore(item.key, 3));
+      document.getElementById('credibility').value = '0.6';
+      document.getElementById('cost').value = '1';
+      calculate();
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      window.setTimeout(() => toast.classList.remove('show'), 1600);
+    }
+
+    async function copySummary() {
+      const text = document.getElementById('summary').value;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('已复制评估摘要');
+      } catch (error) {
+        document.getElementById('summary').select();
+        document.execCommand('copy');
+        showToast('已复制评估摘要');
+      }
+    }
+
+    createScoreRows('priorityScores', priorityItems, 3);
+    createScoreRows('riskScores', riskItems, 3);
+    createRubrics();
+    document.body.addEventListener('input', calculate);
+    document.body.addEventListener('change', calculate);
+    document.getElementById('exampleBtn').addEventListener('click', fillExample);
+    document.getElementById('resetBtn').addEventListener('click', resetForm);
+    document.getElementById('copyBtn').addEventListener('click', copySummary);
+    document.getElementById('printBtn').addEventListener('click', () => window.print());
+    fillExample();
+  </script>
+</body>
+</html>
